@@ -66,14 +66,13 @@ public class AuthController {
             "message", "User registered",
             "id", user.getId(),
             "email", user.getEmail(),
-            "token", token
+            "token", token //remove later on, on prod
         ));
     }
 
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
-    
         User user = authService.login(request);
         String token = jwtService.createToken(user);
 
@@ -93,9 +92,28 @@ public class AuthController {
             .body(Map.of(
             "message", "Login sucessfully",
             "email", user.getEmail(),
-            "token", token
+            "token", token //remove later on on prod
         ));
 
+    }
+
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout() {
+        ResponseCookie cookie = ResponseCookie
+            .from("access_token", "")
+            .httpOnly(true)
+            .secure(false) //on production, set to true, for HTTPS
+            .sameSite("Lax")
+            .path("/")
+            .maxAge(Duration.ZERO)
+            .build();
+
+        return ResponseEntity.status(HttpStatus.OK)
+            .header(HttpHeaders.SET_COOKIE, cookie.toString())
+            .body(Map.of(
+                "message", "Logged out successfully"
+            ));
     }
 
 
