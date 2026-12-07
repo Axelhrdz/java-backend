@@ -37,3 +37,6 @@ build/
 ### new additions
 /.secrets/**
 /secrets/**
+/.env
+/.env.*
+!/.env.example

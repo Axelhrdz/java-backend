@@ -8,6 +8,7 @@ import com.example.demo.service.JwtService;
 
 import jakarta.validation.Valid;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,10 +39,16 @@ import java.util.Map;
 public class AuthController {
     private final AuthService authService;
     private final JwtService jwtService;
+    private final boolean secureCookies;
 
-    public AuthController(AuthService authService, JwtService jwtService) {
+    public AuthController(
+        AuthService authService,
+        JwtService jwtService,
+        @Value("${auth.cookie.secure}") boolean secureCookies
+    ) {
         this.authService = authService;
         this.jwtService = jwtService;
+        this.secureCookies = secureCookies;
     }
 
 
@@ -51,23 +58,15 @@ public class AuthController {
         User user = authService.register(request);
         String token = jwtService.createToken(user);
 
-        ResponseCookie cookie = ResponseCookie
-            .from("access_token", token)
-            .httpOnly(true)
-            .secure(false) //on production, set to true, for HTTPS
-            .sameSite("Lax")
-            .path("/")
-            .maxAge(Duration.ofMillis(jwtService.getExpirationMs()))
-            .build();
+        ResponseCookie cookie = accessTokenCookie(token, Duration.ofMillis(jwtService.getExpirationMs()));
 
         return ResponseEntity.status(HttpStatus.CREATED)
             .header(HttpHeaders.SET_COOKIE, cookie.toString())
             .body(Map.of(
-            "message", "User registered",
-            "id", user.getId(),
-            "email", user.getEmail(),
-            "token", token //remove later on, on prod
-        ));
+                "message", "User registered",
+                "id", user.getId(),
+                "email", user.getEmail()
+            ));
     }
 
 
@@ -76,44 +75,37 @@ public class AuthController {
         User user = authService.login(request);
         String token = jwtService.createToken(user);
 
-        ResponseCookie cookie = ResponseCookie
-            .from("access_token", token)
-            .httpOnly(true)
-            .secure(false) //on production, set to true, for HTTPS
-            .sameSite("Lax")
-            .path ("/")
-            .maxAge(Duration.ofMillis(jwtService.getExpirationMs()))
-            .build();
-
-
+        ResponseCookie cookie = accessTokenCookie(token, Duration.ofMillis(jwtService.getExpirationMs()));
 
         return ResponseEntity.status(HttpStatus.OK)
             .header(HttpHeaders.SET_COOKIE, cookie.toString())
             .body(Map.of(
-            "message", "Login sucessfully",
-            "email", user.getEmail(),
-            "token", token //remove later on on prod
-        ));
+                "message", "Login sucessfully",
+                "email", user.getEmail()
+            ));
 
     }
 
 
     @PostMapping("/logout")
     public ResponseEntity<?> logout() {
-        ResponseCookie cookie = ResponseCookie
-            .from("access_token", "")
-            .httpOnly(true)
-            .secure(false) //on production, set to true, for HTTPS
-            .sameSite("Lax")
-            .path("/")
-            .maxAge(Duration.ZERO)
-            .build();
+        ResponseCookie cookie = accessTokenCookie("", Duration.ZERO);
 
         return ResponseEntity.status(HttpStatus.OK)
             .header(HttpHeaders.SET_COOKIE, cookie.toString())
             .body(Map.of(
                 "message", "Logged out successfully"
             ));
+    }
+
+    private ResponseCookie accessTokenCookie(String token, Duration maxAge) {
+        return ResponseCookie.from("access_token", token)
+            .httpOnly(true)
+            .secure(secureCookies)
+            .sameSite("Lax")
+            .path("/")
+            .maxAge(maxAge)
+            .build();
     }
 
 
